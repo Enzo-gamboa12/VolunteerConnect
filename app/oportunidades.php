@@ -3,59 +3,42 @@
 // Inclui a inicialização (sessão, conexão $pdo e funções CRUD)
 require_once __DIR__ . "/init.php";
 
-// Remove acentos ANTES de converter para minúsculas para não corromper UTF-8
-if (!function_exists('normalizarTexto')) {
-    function normalizarTexto($texto): string
-    {
-        $texto = trim((string) $texto);
-        $texto = str_replace(
-            ['Á', 'À', 'Ã', 'Â', 'É', 'Ê', 'Í', 'Ó', 'Ô', 'Õ', 'Ú', 'Ü', 'Ç', 'á', 'à', 'ã', 'â', 'é', 'ê', 'í', 'ó', 'ô', 'õ', 'ú', 'ü', 'ç'],
-            ['a', 'a', 'a', 'a', 'e', 'e', 'i', 'o', 'o', 'o', 'u', 'u', 'c', 'a', 'a', 'a', 'a', 'e', 'e', 'i', 'o', 'o', 'o', 'u', 'u', 'c'],
-            $texto
-        );
-
-        return strtolower($texto);
-    }
-}
-
 /** Padroniza o tipo da campanha para filtro e exibição no card. */
 if (!function_exists('classificarTipoCampanha')) {
     function classificarTipoCampanha(?string $tipo): array
     {
-        $norm = normalizarTexto($tipo ?? '');
+        $valor = trim((string) $tipo);
 
-        if ($norm === 'educacao' || str_starts_with($norm, 'educa')) {
+        if (strcasecmp($valor, 'Educação') === 0) {
             return [
-                'chave'  => 'educacao',
+                'valor'  => 'Educação',
                 'rotulo' => 'Educação',
                 'capa'   => 'cover-education',
                 'icone'  => '📚',
             ];
         }
 
-        if ($norm === 'tecnologia' || str_starts_with($norm, 'tecnolog')) {
+        if (strcasecmp($valor, 'Tecnologia') === 0) {
             return [
-                'chave'  => 'tecnologia',
+                'valor'  => 'Tecnologia',
                 'rotulo' => 'Tecnologia',
                 'capa'   => 'cover-tech',
                 'icone'  => '💻',
             ];
         }
 
-        if ($norm === 'saude' || str_starts_with($norm, 'sa')) {
+        if (strcasecmp($valor, 'Saúde') === 0) {
             return [
-                'chave'  => 'saude',
+                'valor'  => 'Saúde',
                 'rotulo' => 'Saúde',
                 'capa'   => 'cover-health',
                 'icone'  => '🩺',
             ];
         }
 
-        $textoOriginal = trim((string) $tipo);
-
         return [
-            'chave'  => '',
-            'rotulo' => $textoOriginal !== '' ? $textoOriginal : 'Não definido',
+            'valor'  => $valor,
+            'rotulo' => $valor !== '' ? $valor : 'Não definido',
             'capa'   => 'cover-education',
             'icone'  => '🤝',
         ];
@@ -68,7 +51,7 @@ $areas = [];
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['filtrar'])) {
     $busca = trim((string) ($_GET['buscaFiltro'] ?? ''));
     $areasRaw = isset($_GET['area']) && is_array($_GET['area']) ? $_GET['area'] : [];
-    $areas = array_map(static fn ($a): string => normalizarTexto($a), $areasRaw);
+    $areas = array_map(static fn ($a): string => trim((string) $a), $areasRaw);
 }
 
 $contaConectada = false;
@@ -117,16 +100,16 @@ foreach ($instituicoes as $inst) {
 $campanhasFiltradas = [];
 
 foreach ($campanhas as $c) {
-    $statusCampanha = normalizarTexto($c['status'] ?? '');
+    $statusCampanha = trim((string) ($c['status'] ?? ''));
 
-    if ($statusCampanha !== 'ativa') {
+    if (strcasecmp($statusCampanha, 'Ativa') !== 0) {
         continue;
     }
 
     if (!empty($areas)) {
         $infoTipo = classificarTipoCampanha($c['tipo'] ?? '');
 
-        if (!in_array($infoTipo['chave'], $areas, true)) {
+        if (!in_array($infoTipo['valor'], $areas, true)) {
             continue;
         }
     }
@@ -219,13 +202,13 @@ if ($contaConectada && $tipoConta === 'voluntario') {
                     <div class="filter-group">
                         <h3>Área de atuação</h3>
                         <label class="filter-option">
-                            <input type="checkbox" name="area[]" value="educacao" <?= in_array('educacao', $areas, true) ? 'checked' : '' ?>> Educação
+                            <input type="checkbox" name="area[]" value="Educação" <?= in_array('Educação', $areas, true) ? 'checked' : '' ?>> Educação
                         </label>
                         <label class="filter-option">
-                            <input type="checkbox" name="area[]" value="tecnologia" <?= in_array('tecnologia', $areas, true) ? 'checked' : '' ?>> Tecnologia
+                            <input type="checkbox" name="area[]" value="Tecnologia" <?= in_array('Tecnologia', $areas, true) ? 'checked' : '' ?>> Tecnologia
                         </label>
                         <label class="filter-option">
-                            <input type="checkbox" name="area[]" value="saude" <?= in_array('saude', $areas, true) ? 'checked' : '' ?>> Saúde
+                            <input type="checkbox" name="area[]" value="Saúde" <?= in_array('Saúde', $areas, true) ? 'checked' : '' ?>> Saúde
                         </label>
                     </div>
 
@@ -250,7 +233,8 @@ if ($contaConectada && $tipoConta === 'voluntario') {
 
                             $vagas_preenchidas = 0;
                             foreach ($inscricoes as $ins) {
-                                if (($ins['id_campanha'] ?? 0) == ($c['id'] ?? 0) && normalizarTexto($ins['status'] ?? '') !== 'cancelado') {
+                                $statusInscricao = trim((string) ($ins['status'] ?? ''));
+                                if (($ins['id_campanha'] ?? 0) == ($c['id'] ?? 0) && strcasecmp($statusInscricao, 'Cancelado') !== 0) {
                                     $vagas_preenchidas++;
                                 }
                             }
