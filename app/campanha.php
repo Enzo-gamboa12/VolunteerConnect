@@ -223,7 +223,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $erros[] = 'Não foi possível confirmar o cadastro da campanha. Tente novamente.';
     } catch (Throwable $erro) {
       error_log($erro->getMessage());
-      $erros[] = 'Não foi possível salvar a campanha. Tente novamente em instantes.';
+      $erros[] = 'Erro técnico: ' . $erro->getMessage();
     }
   }
 }
