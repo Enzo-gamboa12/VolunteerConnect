@@ -236,12 +236,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Nova campanha | VolunteerConnect</title>
   <link rel="stylesheet" href="css/cadastro.css">
-  <link rel="stylesheet" href="css/navigation.css">
-  <script src="js/navigation.js" defer></script>
 </head>
 
 <body>
-  <?php require __DIR__ . '/partials/navigation.php'; ?>
+  <header class="site-header">
+    <a class="brand" href="index.php" aria-label="VolunteerConnect, início">
+      <img class="brand-logo" src="imagens/logo-volunteerconnect.png" alt="">
+      <span>Volunteer<span>Connect</span></span>
+    </a>
+
+    <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+
+    <nav class="main-nav">
+      <a href="index.php">Início</a>
+      <a href="oportunidades.php">Oportunidades</a>
+      <a href="voluntarios.php">Voluntários</a>
+      <a href="campanha.php" aria-current="page">Nova Campanha</a>
+      <a href="painel-instituicao.php">Meu Painel</a>
+    </nav>
+
+    <div class="header-actions">
+      <a class="login-link" href="painel-instituicao.php">
+        <?= indexEsc((string) ($instituicao['nome'] ?? 'Meu Painel')) ?>
+      </a>
+    </div>
+  </header>
 
   <main class="signup-shell">
     <div class="forms-grid campanha-unica">
@@ -416,9 +437,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
   </main>
 
-  <footer>
-    <p>&copy; <?= date('Y') ?> VolunteerConnect. Todos os direitos reservados.</p>
+  <footer class="site-footer">
+    <a class="brand brand-footer" href="index.php">
+      <img class="brand-logo" src="imagens/logo-volunteerconnect.png" alt="">
+      <span>Volunteer<span>Connect</span></span>
+    </a>
+    <p>Conectando pessoas a causas que importam.</p>
+    <span>&copy; <?= date('Y') ?> VolunteerConnect</span>
   </footer>
+
+  <script>
+    var botaoMenu = document.querySelector('.menu-toggle');
+    var menu = document.querySelector('.main-nav');
+
+    if (botaoMenu && menu) {
+      botaoMenu.addEventListener('click', function () {
+        var aberto = menu.classList.toggle('is-open');
+        botaoMenu.setAttribute('aria-expanded', aberto);
+      });
+    }
+  </script>
 </body>
 
 </html>
