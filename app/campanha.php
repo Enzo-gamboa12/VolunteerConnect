@@ -1,21 +1,39 @@
 
+
 <?php
 
 require_once __DIR__ . '/init.php';
 
-// Verifica a instituição logada
-$idInstituicao = (int) ($_SESSION['id_instituicao'] ?? 0);
-
-$instituicao = false;
-
-if ($idInstituicao > 0) {
-    $instituicao = read($pdo, 'instituicoes', 'id = ?', [$idInstituicao]);
+// Inicia a sessão
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
 }
 
-if (!$instituicao) {
+// Verifica se existe uma instituição logada
+$idInstituicao = (int) ($_SESSION['id_instituicao'] ?? 0);
+
+if (
+    !isset($_SESSION['tipo']) ||
+    $_SESSION['tipo'] !== 'instituicao' ||
+    $idInstituicao <= 0
+) {
     header('Location: login.php?erro=acesso_negado');
     exit;
 }
+
+// Busca a instituição no banco
+$instituicao = read(
+    $pdo,
+    'instituicoes',
+    'id = ?',
+    [$idInstituicao]
+);
+
+// Verifica se encontrou
+if (!$instituicao) {
+    die('Instituição não encontrada. Faça login novamente.');
+}
+
 
 // Link do painel
 $linkMeuPainel = 'painel-instituicao.php';
