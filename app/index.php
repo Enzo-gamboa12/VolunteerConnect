@@ -40,7 +40,7 @@ try {
     $campanhasDestaque = array_slice(
         array_values(array_filter(
             $campanhas,
-            static fn (array $campanha): bool => ($campanha['status'] ?? '') === 'ativa'
+            static fn (array $campanha): bool => ($campanha['status'] ?? '') === 'Ativa'
         )),
         0,
         3

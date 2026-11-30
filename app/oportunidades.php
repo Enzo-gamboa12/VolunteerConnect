@@ -3,16 +3,62 @@
 // Inclui a inicialização (sessão, conexão $pdo e funções CRUD)
 require_once __DIR__ . "/init.php";
 
-// Função nativa (sem precisar de mb_strtolower) para remover acentos e padronizar texto
+// Remove acentos ANTES de converter para minúsculas para não corromper UTF-8
 if (!function_exists('normalizarTexto')) {
     function normalizarTexto($texto): string
     {
-        $texto = strtolower(trim((string) $texto));
-        return str_replace(
-            ['á', 'à', 'ã', 'â', 'é', 'ê', 'í', 'ó', 'ô', 'õ', 'ú', 'ü', 'ç', 'Á', 'À', 'Ã', 'Â', 'É', 'Ê', 'Í', 'Ó', 'Ô', 'Õ', 'Ú', 'Ü', 'Ç'],
+        $texto = trim((string) $texto);
+        $texto = str_replace(
+            ['Á', 'À', 'Ã', 'Â', 'É', 'Ê', 'Í', 'Ó', 'Ô', 'Õ', 'Ú', 'Ü', 'Ç', 'á', 'à', 'ã', 'â', 'é', 'ê', 'í', 'ó', 'ô', 'õ', 'ú', 'ü', 'ç'],
             ['a', 'a', 'a', 'a', 'e', 'e', 'i', 'o', 'o', 'o', 'u', 'u', 'c', 'a', 'a', 'a', 'a', 'e', 'e', 'i', 'o', 'o', 'o', 'u', 'u', 'c'],
             $texto
         );
+
+        return strtolower($texto);
+    }
+}
+
+/** Padroniza o tipo da campanha para filtro e exibição no card. */
+if (!function_exists('classificarTipoCampanha')) {
+    function classificarTipoCampanha(?string $tipo): array
+    {
+        $norm = normalizarTexto($tipo ?? '');
+
+        if ($norm === 'educacao' || str_starts_with($norm, 'educa')) {
+            return [
+                'chave'  => 'educacao',
+                'rotulo' => 'Educação',
+                'capa'   => 'cover-education',
+                'icone'  => '📚',
+            ];
+        }
+
+        if ($norm === 'tecnologia' || str_starts_with($norm, 'tecnolog')) {
+            return [
+                'chave'  => 'tecnologia',
+                'rotulo' => 'Tecnologia',
+                'capa'   => 'cover-tech',
+                'icone'  => '💻',
+            ];
+        }
+
+        if ($norm === 'saude' || str_starts_with($norm, 'sa')) {
+            return [
+                'chave'  => 'saude',
+                'rotulo' => 'Saúde',
+                'capa'   => 'cover-health',
+                'icone'  => '🩺',
+            ];
+        }
+
+        $textoOriginal = trim((string) $tipo);
+
+        return [
+            'chave'  => '',
+            'rotulo' => $textoOriginal !== '' ? $textoOriginal : 'Não definido',
+            'capa'   => 'cover-education',
+            'icone'  => '🤝',
+        ];
     }
 }
 
@@ -67,24 +113,20 @@ foreach ($instituicoes as $inst) {
     $instituicoesPorId[(int) ($inst['id'] ?? 0)] = $inst;
 }
 
-// Filtra sempre apenas as campanhas ativas e aplica o filtro de área, se selecionado
+// Filtra sempre apenas as campanhas ativas e aplica o filtro de tipo, se selecionado
 $campanhasFiltradas = [];
 
 foreach ($campanhas as $c) {
     $statusCampanha = normalizarTexto($c['status'] ?? '');
 
-    // Mantém apenas campanhas com status 'ativa'
     if ($statusCampanha !== 'ativa') {
         continue;
     }
 
     if (!empty($areas)) {
-        $inst = $instituicoesPorId[(int) ($c['id_instituicao'] ?? 0)] ?? null;
-        $areaCampanha = normalizarTexto($c['tipo'] ?? '');
-        $areaInstituicao = normalizarTexto($inst['area'] ?? '');
-        $areaEfetiva = $areaCampanha !== '' ? $areaCampanha : $areaInstituicao;
+        $infoTipo = classificarTipoCampanha($c['tipo'] ?? '');
 
-        if (!in_array($areaEfetiva, $areas, true)) {
+        if (!in_array($infoTipo['chave'], $areas, true)) {
             continue;
         }
     }
@@ -216,20 +258,10 @@ if ($contaConectada && $tipoConta === 'voluntario') {
                             $vagas_totais = (int) ($c['vagasTotais'] ?? $c['vagas_totais'] ?? 0);
                             $porcentagem  = $vagas_totais > 0 ? min(100, (int) round(($vagas_preenchidas / $vagas_totais) * 100)) : 0;
 
-                            $areaCard = normalizarTexto(!empty($c['tipo']) ? $c['tipo'] : ($inst['area'] ?? 'saude'));
-                            $classe_capa = "cover-health";
-                            $icone       = "🩺";
-                            $rotulo_area = "Saúde";
-
-                            if ($areaCard === 'educacao') {
-                                $classe_capa = "cover-education";
-                                $icone       = "📚";
-                                $rotulo_area = "Educação";
-                            } elseif ($areaCard === 'tecnologia') {
-                                $classe_capa = "cover-tech";
-                                $icone       = "💻";
-                                $rotulo_area = "Tecnologia";
-                            }
+                            $infoTipo    = classificarTipoCampanha($c['tipo'] ?? '');
+                            $classe_capa = $infoTipo['capa'];
+                            $icone       = $infoTipo['icone'];
+                            $rotulo_area = $infoTipo['rotulo'];
                         ?>
                             <article class="opportunity-card">
                                 <div class="card-cover <?= indexEsc($classe_capa) ?>">
