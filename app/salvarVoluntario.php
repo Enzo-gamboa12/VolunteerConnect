@@ -1,20 +1,13 @@
 
 <?php
-
 require_once __DIR__ . "/init.php";
 
-// Ativa a exibição de erros temporariamente para diagnóstico
-ini_set('display_errors', '1');
-ini_set('display_startup_errors', '1');
-error_reporting(E_ALL);
-
-// Verifica o método de envio
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: oportunidades.php");
     exit;
 }
 
-// Verifica a sessão
+// Verifica se o usuário está conectado como voluntário
 if (
     ($_SESSION['tipo_conta'] ?? '') !== 'voluntario' ||
     empty($_SESSION['id_voluntario'])
@@ -23,17 +16,20 @@ if (
     exit;
 }
 
+// Recebe os dados
 $id_campanha = (int)($_POST['id_campanha'] ?? 0);
 $id_voluntario = (int)$_SESSION['id_voluntario'];
 $confirmacao = $_POST['confirmacao'] ?? '';
 
+// Valida os campos
 if ($id_campanha <= 0 || $confirmacao !== '1') {
-    die("Erro: ID da campanha ou confirmação inválidos.");
+    header("Location: detalhes-oportunidade.php?id={$id_campanha}&status=invalido");
+    exit;
 }
 
 try {
 
-    // Verifica campanha
+    // Verifica se a campanha existe
     $campanha = read(
         $pdo,
         "campanhas",
@@ -42,14 +38,17 @@ try {
     );
 
     if (!$campanha) {
-        die("Erro: campanha não encontrada.");
+        header("Location: oportunidades.php");
+        exit;
     }
 
+    // Verifica se está ativa
     if (strtolower(trim($campanha['status'])) !== 'ativa') {
-        die("Erro: campanha não está ativa.");
+        header("Location: detalhes-oportunidade.php?id={$id_campanha}&status=erro");
+        exit;
     }
 
-    // Verifica inscrição existente
+    // Verifica se já existe inscrição
     $inscricaoExistente = read(
         $pdo,
         "inscricoes",
@@ -62,7 +61,7 @@ try {
         exit;
     }
 
-    // Salva inscrição
+    // Insere a inscrição
     $objInscricao = [
         'id_campanha' => $id_campanha,
         'id_voluntario' => $id_voluntario,
@@ -70,18 +69,16 @@ try {
         'horas' => 0
     ];
 
-    $resultado = create($pdo, "inscricoes", $objInscricao);
+    create($pdo, "inscricoes", $objInscricao);
 
-    if ($resultado === false) {
-        die("Erro: não foi possível salvar a inscrição.");
-    }
-
+    // Redireciona após salvar
     header("Location: detalhes-oportunidade.php?id={$id_campanha}&status=sucesso");
     exit;
 
 } catch (Throwable $e) {
 
-    echo "<h2>Erro ao realizar inscrição</h2>";
-    echo "<pre>" . htmlspecialchars($e->getMessage()) . "</pre>";
+    error_log("Erro na inscrição: " . $e->getMessage());
 
+    header("Location: detalhes-oportunidade.php?id={$id_campanha}&status=erro");
+    exit;
 }
