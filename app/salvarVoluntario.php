@@ -1,35 +1,49 @@
 
 <?php
+
+// Ativa o diagnóstico ANTES de carregar os outros arquivos
+ini_set('display_errors', '1');
+ini_set('display_startup_errors', '1');
+error_reporting(E_ALL);
+
+// Evita que saídas acidentais impeçam os redirecionamentos
+ob_start();
+
 require_once __DIR__ . "/init.php";
 
+echo "<h2>Iniciando processamento da inscrição...</h2>";
+
+// Verifica o método
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header("Location: oportunidades.php");
-    exit;
+    exit("ERRO: O formulário não enviou os dados por POST.");
 }
 
-// Verifica se o usuário está conectado como voluntário
+echo "<p>POST recebido corretamente.</p>";
+
+// Verifica a sessão
 if (
     ($_SESSION['tipo_conta'] ?? '') !== 'voluntario' ||
     empty($_SESSION['id_voluntario'])
 ) {
-    header("Location: login.php");
-    exit;
+    exit("ERRO: Voluntário não identificado na sessão.");
 }
 
-// Recebe os dados
-$id_campanha = (int)($_POST['id_campanha'] ?? 0);
-$id_voluntario = (int)$_SESSION['id_voluntario'];
+$id_voluntario = (int) $_SESSION['id_voluntario'];
+$id_campanha = (int) ($_POST['id_campanha'] ?? 0);
 $confirmacao = $_POST['confirmacao'] ?? '';
 
-// Valida os campos
+echo "<p>ID do voluntário: $id_voluntario</p>";
+echo "<p>ID da campanha: $id_campanha</p>";
+echo "<p>Confirmação: " . htmlspecialchars($confirmacao) . "</p>";
+
 if ($id_campanha <= 0 || $confirmacao !== '1') {
-    header("Location: detalhes-oportunidade.php?id={$id_campanha}&status=invalido");
-    exit;
+    exit("ERRO: Os campos obrigatórios não foram recebidos.");
 }
 
 try {
 
-    // Verifica se a campanha existe
+    echo "<p>Verificando campanha...</p>";
+
     $campanha = read(
         $pdo,
         "campanhas",
@@ -38,47 +52,51 @@ try {
     );
 
     if (!$campanha) {
-        header("Location: oportunidades.php");
-        exit;
+        exit("ERRO: Campanha não encontrada.");
     }
 
-    // Verifica se está ativa
+    echo "<p>Campanha encontrada: " .
+        htmlspecialchars($campanha['nome']) . "</p>";
+
     if (strtolower(trim($campanha['status'])) !== 'ativa') {
-        header("Location: detalhes-oportunidade.php?id={$id_campanha}&status=erro");
-        exit;
+        exit("ERRO: Campanha não está ativa.");
     }
 
-    // Verifica se já existe inscrição
-    $inscricaoExistente = read(
+    echo "<p>Verificando inscrição existente...</p>";
+
+    $existente = read(
         $pdo,
         "inscricoes",
         "id_campanha = ? AND id_voluntario = ?",
         [$id_campanha, $id_voluntario]
     );
 
-    if ($inscricaoExistente) {
-        header("Location: detalhes-oportunidade.php?id={$id_campanha}&status=ja_inscrito");
+    if ($existente) {
+        header("Location: detalhes-oportunidade.php?id=$id_campanha&status=ja_inscrito");
         exit;
     }
 
-    // Insere a inscrição
-    $objInscricao = [
+    echo "<p>Preparando cadastro...</p>";
+
+    $dados = [
         'id_campanha' => $id_campanha,
         'id_voluntario' => $id_voluntario,
         'status' => 'aguardando',
         'horas' => 0
     ];
 
-    create($pdo, "inscricoes", $objInscricao);
+    create($pdo, "inscricoes", $dados);
 
-    // Redireciona após salvar
-    header("Location: detalhes-oportunidade.php?id={$id_campanha}&status=sucesso");
+    echo "<p>Inscrição salva no banco!</p>";
+
+    header("Location: detalhes-oportunidade.php?id=$id_campanha&status=sucesso");
     exit;
 
 } catch (Throwable $e) {
 
-    error_log("Erro na inscrição: " . $e->getMessage());
+    echo "<h3>ERRO ENCONTRADO:</h3>";
 
-    header("Location: detalhes-oportunidade.php?id={$id_campanha}&status=erro");
-    exit;
+    echo "<pre>" .
+        htmlspecialchars($e->getMessage()) .
+        "</pre>";
 }
