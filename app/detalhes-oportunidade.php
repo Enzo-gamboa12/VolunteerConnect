@@ -1,5 +1,6 @@
 <?php
 
+
 require_once __DIR__ . "/init.php";
 
 $mensagem_sucesso = "";
@@ -28,7 +29,7 @@ $id_campanha = isset($_GET['id']) ? (int)$_GET['id'] : 1;
 // Busca a campanha específica na tabela 'campanhas'
 $campanha = read($pdo, "campanhas", "id = $id_campanha");
 
-// Se a campanha informada não for encontrada no banco, recupera a primeira existente
+// Se a campanha informada não for encontrada no banco, redireciona ou recupera a primeira existente
 if (!$campanha) {
     $campanha = read($pdo, "campanhas", "id = 1");
 }
@@ -78,28 +79,6 @@ if ($area === 'tecnologia') {
     $icone = "🩸";
     $rotulo_area = "Saúde";
 }
-
-// Dados da sessão para cabeçalho e permissão de inscrição
-$contaConectada = false;
-$conta = false;
-$tipoConta = $_SESSION['tipo_conta'] ?? null;
-
-if ($tipoConta === 'voluntario' && !empty($_SESSION['id_voluntario'])) {
-    $idConta = (int) $_SESSION['id_voluntario'];
-    $conta = read($pdo, 'voluntarios', 'id = ?', [$idConta]);
-    $contaConectada = is_array($conta) && !empty($conta);
-} elseif ($tipoConta === 'instituicao' && !empty($_SESSION['id_instituicao'])) {
-    $idConta = (int) $_SESSION['id_instituicao'];
-    $conta = read($pdo, 'instituicoes', 'id = ?', [$idConta]);
-    $contaConectada = is_array($conta) && !empty($conta);
-}
-
-$nomeConta = $contaConectada ? ($conta['nome'] ?? ($_SESSION['nome_usuario'] ?? 'Conta')) : '';
-$iniciaisConta = function_exists('indexIniciais') ? indexIniciais((string) $nomeConta) : 'VC';
-$linkMeuPainel = $linkMeuPainel ?? ($contaConectada
-    ? (($tipoConta === 'instituicao') ? 'painel-instituicao.php' : 'painel-voluntario.php')
-    : 'cadastro.php');
-$podeInscrever = ($campanha['status'] ?? '') === 'ativa';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -114,58 +93,35 @@ $podeInscrever = ($campanha['status'] ?? '') === 'ativa';
 </head>
 
 <body>
-    <header class="cabecalho">
-        <a class="link-logo" href="index.php">
-            <img class="logo" src="imagens/logo-volunteerconnect.png" alt="Logo VolunteerConnect">
-            <span>Volunteer<span>Connect</span></span>
-        </a>
-
-        <nav class="menu">
-            <a href="oportunidades.php">Encontre Oportunidades</a>
-            <a href="<?= indexEsc($linkMeuPainel) ?>">Meu Painel</a>
-            <a href="sobre.php">Sobre Nós</a>
-        </nav>
-
-        <?php if ($contaConectada): ?>
-            <?php
-                $linkPainel = ($tipoConta === 'voluntario')
-                    ? 'painel-voluntario.php'
-                    : 'painel-instituicao.php';
-            ?>
-            <div class="menu-usuario" title="Ir para o meu painel">
-                <a href="<?= indexEsc($linkPainel) ?>">
-                    <span class="avatar-usuario"><?= indexEsc($iniciaisConta) ?></span>
-                    <span><?= indexEsc($nomeConta) ?></span>
-                </a>
+    <!-- CABEÇALHO DO SITE (HEADER) -->
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="brand" href="index.php">
+                <img src="imagens/logo.png" alt="Logo VolunteerConnect">
+                <span>Volunteer<em>Connect</em></span>
+            </a>
+            <button class="menu-toggle" type="button" aria-expanded="false" aria-label="Abrir menu">☰</button>
+            <nav class="main-nav">
+                <a href="oportunidades.php" aria-current="page">Oportunidades</a>
+                <a href="instituicoes.php">Instituições</a>
+                <a href="como-funciona.php">Como funciona</a>
+                <a href="sobre.php">Sobre</a>
+            </nav>
+            <div class="header-actions">
+                <a class="btn btn-light btn-small" href="login.php">Entrar</a>
+                <a class="btn btn-primary btn-small" href="cadastro-e-campanha.php">Cadastrar-se</a>
             </div>
-        <?php else: ?>
-            <div class="acoes-autenticacao" aria-label="Acesso à conta">
-                <a class="botao-autenticacao" href="login.php">Entrar</a>
-                <a class="botao-autenticacao botao-autenticacao-cadastro" href="cadastro.php">Cadastrar</a>
-            </div>
-        <?php endif; ?>
+        </div>
     </header>
 
     <main>
         <div class="container">
             <!-- Navegação Breadcrumb Dinâmica -->
             <div class="breadcrumb">
-                <a href="index.php">Início</a> &nbsp;›&nbsp;
-                <a href="oportunidades.php">Oportunidades</a> &nbsp;›&nbsp;
+                <a href="index.php">Início</a> &nbsp;›&nbsp; 
+                <a href="oportunidades.php">Oportunidades</a> &nbsp;›&nbsp; 
                 <?php echo htmlspecialchars($campanha['nome']); ?>
             </div>
-
-            <?php if ($mensagem_sucesso !== ''): ?>
-                <p role="status" style="padding: 12px 0; color: #18794e; font-weight: 600;">
-                    <?php echo htmlspecialchars($mensagem_sucesso); ?>
-                </p>
-            <?php endif; ?>
-
-            <?php if ($mensagem_erro !== ''): ?>
-                <p role="alert" style="padding: 12px 0; color: #bd3030; font-weight: 600;">
-                    <?php echo htmlspecialchars($mensagem_erro); ?>
-                </p>
-            <?php endif; ?>
 
             <div class="detail-layout">
                 <!-- CONTEÚDO PRINCIPAL (DETALHES DA CAMPANHA) -->
@@ -175,11 +131,11 @@ $podeInscrever = ($campanha['status'] ?? '') === 'ativa';
                         <span class="pill">
                             <?php echo $icone; ?> <?php echo htmlspecialchars($rotulo_area); ?> · Status: <?php echo htmlspecialchars(ucfirst($campanha['status'])); ?>
                         </span>
-
+                        
                         <h1><?php echo htmlspecialchars($campanha['nome']); ?></h1>
-
+                        
                         <p><?php echo htmlspecialchars($campanha['descricao']); ?></p>
-
+                        
                         <div class="detail-meta">
                             <span>🏢 <?php echo htmlspecialchars($instituicao['nome']); ?></span>
                             <span>📍 <?php echo htmlspecialchars($instituicao['endereco']); ?></span>
@@ -225,57 +181,54 @@ $podeInscrever = ($campanha['status'] ?? '') === 'ativa';
                     </section>
                 </div>
 
-                <!-- BARRA LATERAL (FORMULÁRIO DE INSCRIÇÃO E CARD DA ONGS) -->
+                <!--  BARRA LATERAL (FORMULÁRIO DE INSCRIÇÃO E CARD DA ONGS)-->
                 <aside class="detail-side">
                     <!-- Form Card / Inscrição -->
                     <section class="content-card">
                         <span class="eyebrow">Participe desta ação</span>
                         <h2 style="margin-top:10px">Inscreva-se como voluntário</h2>
                         <p class="price-free">Gratuito</p>
-
+                        
                         <!-- Progresso dinamizado com a contagem de inscritos do banco -->
                         <p class="muted" style="font-size:.82rem;margin:5px 0 16px">
                             <?php echo $vagas_preenchidas; ?> de <?php echo $vagas_totais; ?> vagas já preenchidas (<?php echo $porcentagem; ?>%)
                         </p>
-
+                        
                         <div class="progress-track">
                             <span style="width:<?php echo $porcentagem; ?>%"></span>
                         </div>
 
-                        <?php if ($contaConectada && $tipoConta === 'voluntario'): ?>
-                            <form id="enrollment-form" action="salvarVoluntario.php" method="POST" style="display:grid;gap:13px;margin-top:20px">
-                                <input type="hidden" name="id_campanha" value="<?php echo (int) $campanha['id']; ?>">
+                        <!-- Formulário de Inscrição -->
+                        <form id="enrollment-form" action="salvarVoluntario.php" method="POST" style="display:grid;gap:13px;margin-top:20px">   
+                            <!-- ID Oculto da Campanha -->
+                            <input type="hidden" name="id_campanha" value="<?php echo $campanha['id']; ?>">
 
-                                <p class="muted" style="font-size:.85rem">
-                                    A inscrição será vinculada à sua conta (<strong><?php echo htmlspecialchars($nomeConta); ?></strong>).
-                                </p>
-
-                                <label class="checkbox-line">
-                                    <input type="checkbox" name="confirmacao" value="1" required>
-                                    <span>Confirmo que tenho disponibilidade para participar desta campanha.</span>
-                                </label>
-
-                                <button class="btn btn-primary btn-block" type="submit" <?php echo !$podeInscrever ? 'disabled' : ''; ?>>
-                                    <?php echo $podeInscrever ? 'Quero participar →' : 'Campanha ' . ucfirst((string) $campanha['status']); ?>
-                                </button>
-                            </form>
-                        <?php elseif ($contaConectada && $tipoConta === 'instituicao'): ?>
-                            <p class="muted" style="font-size:.85rem;margin-top:16px">
-                                Inscrições são realizadas por contas de voluntários.
-                            </p>
-                        <?php else: ?>
-                            <p class="muted" style="font-size:.85rem;margin-top:16px">
-                                Crie uma conta de voluntário para se inscrever nesta oportunidade.
-                            </p>
-                            <div style="display:grid;gap:10px;margin-top:14px">
-                                <a class="btn btn-primary btn-block" href="cadastro.php">
-                                    Fazer cadastro →
-                                </a>
-                                <a class="btn btn-outline btn-block" href="login.php">
-                                    Fazer login
-                                </a>
+                            <div class="form-field">
+                                <label for="enroll-name">Nome completo</label>
+                                <input id="enroll-name" name="name" required placeholder="Seu nome">
                             </div>
-                        <?php endif; ?>
+                            <div class="form-field">
+                                <label for="enroll-email">E-mail</label>
+                                <input id="enroll-email" name="email" type="email" required placeholder="voce@email.com">
+                            </div>
+                            <div class="form-field">
+                                <label for="enroll-cpf">CPF</label>
+                                <input id="enroll-cpf" name="cpf" type="text" required placeholder="XXX.XXX.XXX-XX">
+                            </div>
+                            <div class="form-field">
+                                <label for="enroll-endereco">Endereço</label>
+                                <input id="enroll-endereco" name="endereco" type="text" required placeholder="Rua XXXX, 000">
+                            </div>
+
+                            <label class="checkbox-line">
+                                <input type="checkbox" required>
+                                <span>Confirmo que tenho disponibilidade para participar desta campanha.</span>
+                            </label>
+
+                            <button class="btn btn-primary btn-block" type="submit" <?php echo ($campanha['status'] !== 'ativa') ? 'disabled' : ''; ?>>
+                                <?php echo ($campanha['status'] === 'ativa') ? 'Quero participar →' : 'Campanha ' . ucfirst($campanha['status']); ?>
+                            </button>
+                        </form>
                     </section>
 
                     <!-- Card Informativo da Instituição -->
@@ -283,7 +236,7 @@ $podeInscrever = ($campanha['status'] ?? '') === 'ativa';
                         <h3>Sobre a instituição</h3>
                         <div class="institution-head">
                             <div class="institution-logo">
-                                <?php echo strtoupper(substr((string) $instituicao['nome'], 0, 2)); ?>
+                                <?php echo strtoupper(substr($instituicao['nome'], 0, 2)); ?>
                             </div>
                             <div>
                                 <strong><?php echo htmlspecialchars($instituicao['nome']); ?></strong>
@@ -293,6 +246,7 @@ $podeInscrever = ($campanha['status'] ?? '') === 'ativa';
                         <p class="muted" style="font-size:.84rem; margin-top: 10px;">
                             Localizada em <?php echo htmlspecialchars($instituicao['endereco']); ?>.
                         </p>
+                        <a class="text-link" href="instituicoes.php">Ver mais instituições →</a>
                     </section>
 
                     <!-- Card de sugestão -->
